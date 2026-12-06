@@ -1,6 +1,10 @@
 const state = {
   messages: [],
   trails: [],
+  allLocations: [],
+  map: null,
+  markerLayer: null,
+  mapSelectionActive: false,
 };
 
 const elements = {
@@ -19,6 +23,8 @@ const elements = {
   motorized: document.querySelector("#motorized"),
   topK: document.querySelector("#top-k"),
   filterCount: document.querySelector("#filter-count"),
+  map: document.querySelector("#trail-map"),
+  mapStatus: document.querySelector("#map-status"),
 };
 
 function filters() {
@@ -73,8 +79,111 @@ function addMessage(role, content) {
   elements.messages.scrollTop = elements.messages.scrollHeight;
 }
 
+function initializeMap() {
+  if (!window.L || !elements.map) return;
+  state.map = L.map(elements.map, {
+    zoomControl: true,
+    minZoom: 3,
+    preferCanvas: true,
+  }).setView([39.5, -98.35], 4);
+
+  L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    {
+      maxZoom: 19,
+      attribution:
+        "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    },
+  ).addTo(state.map);
+  state.markerLayer = L.layerGroup().addTo(state.map);
+}
+
+function trailPopup(trail, selectable = false) {
+  const content = document.createElement("div");
+  content.className = "map-popup";
+  const title = document.createElement("strong");
+  title.textContent = trail.name;
+  const location = document.createElement("span");
+  location.textContent = trail.states || "United States";
+  content.append(title, location);
+
+  if (selectable) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "View trail result";
+    button.addEventListener("click", () => {
+      document.querySelector(`[data-trail-slug="${CSS.escape(trail.slug)}"]`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
+    content.append(button);
+  }
+  return content;
+}
+
+function updateMap(trails, selectionActive) {
+  if (!state.map || !state.markerLayer) return;
+  state.mapSelectionActive = selectionActive;
+  state.markerLayer.clearLayers();
+
+  const renderer = L.canvas({ padding: 0.4 });
+  const selected = selectionActive;
+  trails.forEach((trail) => {
+    if (trail.start_lat == null || trail.start_lon == null) return;
+    const popup = trailPopup(trail, selected);
+    const marker = selected
+      ? L.marker([trail.start_lat, trail.start_lon], {
+          icon: L.divIcon({
+            className: "selected-trail-marker",
+            html: '<span class="trail-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 18 5.3-8 3.2 4 3.5-6 6 10H3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/><path d="m7 11.9 1.5 1.1 1.5-1.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></span>',
+            iconSize: [38, 38],
+            iconAnchor: [19, 34],
+            popupAnchor: [0, -34],
+          }),
+          keyboard: true,
+          title: trail.name,
+        })
+      : L.circleMarker([trail.start_lat, trail.start_lon], {
+          renderer,
+          radius: 2.7,
+          color: "#fffefa",
+          weight: 0.45,
+          fillColor: "#1f5a3a",
+          fillOpacity: 0.88,
+        });
+    marker.bindPopup(popup).addTo(state.markerLayer);
+  });
+
+  if (selected && trails.length) {
+    const bounds = L.latLngBounds(
+      trails.map((trail) => [trail.start_lat, trail.start_lon]),
+    );
+    if (bounds.isValid()) state.map.fitBounds(bounds, { padding: [45, 45], maxZoom: 11 });
+  } else if (!selected) {
+    state.map.setView([39.5, -98.35], 4);
+  }
+
+  elements.mapStatus.textContent = selectionActive
+    ? `${trails.length} recommended trail${trails.length === 1 ? "" : "s"}`
+    : `${trails.length.toLocaleString()} trail locations`;
+}
+
+async function loadTrailLocations() {
+  initializeMap();
+  try {
+    const payload = await request("/api/trails/locations");
+    state.allLocations = payload.trails;
+    updateMap(state.allLocations, false);
+  } catch (error) {
+    elements.mapStatus.textContent = "Map locations unavailable";
+    showError(`Could not load map locations: ${error.message}`);
+  }
+}
+
 function renderTrails(trails) {
   state.trails = trails;
+  updateMap(trails, true);
   elements.results.replaceChildren();
   elements.resultCount.textContent = trails.length ? `${trails.length} trails` : "";
   if (!trails.length) {
@@ -88,6 +197,7 @@ function renderTrails(trails) {
   trails.forEach((trail) => {
     const card = document.createElement("article");
     card.className = "trail-card";
+    card.dataset.trailSlug = trail.slug;
     card.innerHTML = `
       <span class="score">${trail.similarity_score == null ? "Trail match" : `${Math.round(trail.similarity_score * 100)}% semantic match`}</span>
       <h3></h3>
@@ -226,10 +336,12 @@ document.querySelector("#reset-button").addEventListener("click", () => {
   elements.messages.replaceChildren();
   elements.results.replaceChildren();
   elements.resultCount.textContent = "";
+  updateMap(state.allLocations, false);
   showError("");
   elements.input.focus();
 });
 
 loadFilterOptions();
+loadTrailLocations();
 updateFilterCount();
 addMessage("assistant", "Welcome to RidgeLine. Tell me what kind of American hike you are looking for, and I’ll search trails, apply your filters, and check current weather.");

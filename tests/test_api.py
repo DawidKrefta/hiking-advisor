@@ -22,6 +22,27 @@ def test_search_validates_filter_ranges():
     assert response.status_code == 422
 
 
+def test_trail_locations_returns_lightweight_records(monkeypatch):
+    expected = [
+        {
+            "slug": "test-trail",
+            "name": "Test Trail",
+            "states": "OR",
+            "start_lat": 44.0,
+            "start_lon": -121.0,
+        }
+    ]
+
+    class FakeSearch:
+        def locations(self):
+            return expected
+
+    monkeypatch.setattr(main, "get_trail_search", lambda: FakeSearch())
+    response = client.get("/api/trails/locations")
+    assert response.status_code == 200
+    assert response.json() == {"trails": expected}
+
+
 def test_search_endpoint_returns_service_results(monkeypatch):
     expected = [{"slug": "one", "name": "One"}]
 

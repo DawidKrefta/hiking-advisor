@@ -30,6 +30,11 @@ def filters() -> dict:
     return get_trail_search().filter_options()
 
 
+@app.get("/api/trails/locations")
+def trail_locations() -> dict:
+    return {"trails": get_trail_search().locations()}
+
+
 @app.post("/api/search")
 def search(request: SearchRequest) -> dict:
     try:

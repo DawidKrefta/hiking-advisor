@@ -1,5 +1,5 @@
-from functools import lru_cache
 import math
+from threading import Lock
 
 import faiss
 import numpy as np
@@ -130,6 +130,13 @@ class TrailSearch:
             "motorized": ["N", "Y"],
         }
 
+    def locations(self) -> list[dict]:
+        columns = ["slug", "name", "states", "start_lat", "start_lon"]
+        return [
+            _clean_record(record)
+            for record in self.trails[columns].to_dict("records")
+        ]
+
 
 def _clean_record(record: dict) -> dict:
     cleaned = {}
@@ -145,6 +152,14 @@ def _clean_record(record: dict) -> dict:
     return cleaned
 
 
-@lru_cache(maxsize=1)
+_search_instance: TrailSearch | None = None
+_search_lock = Lock()
+
+
 def get_trail_search() -> TrailSearch:
-    return TrailSearch()
+    global _search_instance
+    if _search_instance is None:
+        with _search_lock:
+            if _search_instance is None:
+                _search_instance = TrailSearch()
+    return _search_instance

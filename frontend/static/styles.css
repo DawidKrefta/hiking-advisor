@@ -21,7 +21,7 @@ button { cursor: pointer; }
 .hero {
   position: relative;
   display: flex;
-  min-height: clamp(35rem, 72vh, 48rem);
+  min-height: clamp(31rem, 64vh, 43rem);
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
@@ -44,8 +44,8 @@ button { cursor: pointer; }
 .brand-bar { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; }
 .brand { display: inline-flex; align-items: center; gap: .72rem; color: white; font-family: Georgia, serif; font-size: 1.42rem; font-weight: 700; letter-spacing: -.02em; text-decoration: none; }
 .brand img { width: 3rem; height: 3rem; border: 2px solid rgba(255, 255, 255, .72); border-radius: 50%; object-fit: cover; background: white; box-shadow: 0 5px 18px rgba(0, 0, 0, .18); }
-.hero-content { width: min(48rem, 100%); margin: auto 0; padding: 4rem 0 3rem; }
-.hero h1 { margin: .55rem 0 1.2rem; color: white; font: 700 clamp(3.4rem, 8vw, 6.6rem)/.86 Georgia, serif; letter-spacing: -.055em; text-shadow: 0 3px 22px rgba(0, 0, 0, .24); }
+.hero-content { width: min(72rem, 100%); margin: auto 0; padding: 3rem 0 2.5rem; }
+.hero h1 { margin: .55rem 0 1.2rem; color: white; font: 700 clamp(3.1rem, 6.4vw, 5.5rem)/.95 Georgia, serif; letter-spacing: -.055em; text-shadow: 0 3px 22px rgba(0, 0, 0, .24); white-space: nowrap; }
 .hero .hero-copy { max-width: 39rem; margin: 0; color: rgba(255, 255, 255, .9); font-size: clamp(1rem, 2vw, 1.18rem); line-height: 1.65; text-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
 .eyebrow { margin: 0; color: #6e876f; font-size: .72rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
 .hero .eyebrow { color: #fff; font-size: .78rem; letter-spacing: .22em; text-shadow: 0 2px 12px rgba(0, 0, 0, .32); }
@@ -79,6 +79,27 @@ input:focus, select:focus, textarea:focus { border-color: var(--pine); box-shado
 .text-button { padding: .35rem; color: var(--pine); background: transparent; }
 
 .workspace { min-width: 0; }
+.map-section { position: relative; margin-bottom: .9rem; overflow: hidden; }
+#trail-map { height: clamp(28rem, 58vw, 44rem); background: #d7dfd1; }
+.leaflet-control-attribution { font-size: .62rem; }
+.map-popup { min-width: 10rem; }
+.map-popup strong { display: block; margin-bottom: .25rem; color: var(--ink); font-family: Georgia, serif; font-size: 1rem; }
+.map-popup span { color: var(--muted); font-size: .75rem; }
+.map-popup button { margin-top: .55rem; padding: .45rem .65rem; border: 0; border-radius: .4rem; color: white; background: var(--pine); font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; }
+.trail-pin {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border: 3px solid var(--paper);
+  border-radius: 50% 50% 50% 8px;
+  color: white;
+  background: var(--pine);
+  box-shadow: 0 5px 13px rgba(10, 37, 24, .34);
+  transform: rotate(-45deg);
+}
+.trail-pin svg { width: 1.2rem; height: 1.2rem; transform: rotate(45deg); }
+.trail-pin::after { position: absolute; inset: -.48rem; border: 2px solid rgba(31, 90, 58, .22); border-radius: 50%; content: ""; }
 .filter-drawer { margin-bottom: .9rem; border: 1px solid var(--line); border-radius: .85rem; background: rgba(255, 254, 250, .86); box-shadow: 0 5px 20px rgba(34, 48, 36, .04); }
 .filter-drawer summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .72rem 1rem; cursor: pointer; list-style: none; }
 .filter-drawer summary::-webkit-details-marker { display: none; }
@@ -122,9 +143,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--pine); box-shado
 button:disabled { cursor: wait; opacity: .65; }
 
 @media (max-width: 800px) {
-  .hero { min-height: 39rem; }
-  .hero-content { padding: 5rem 0 3rem; }
-  .hero h1 { font-size: clamp(3.1rem, 15vw, 5rem); }
+  .hero { min-height: 35rem; }
+  .hero-content { padding: 4rem 0 2.5rem; }
+  .hero h1 { font-size: clamp(2.65rem, 10.5vw, 4.5rem); white-space: nowrap; }
   .filter-grid { grid-template-columns: repeat(2, 1fr); }
   .message { max-width: 94%; }
 }
@@ -132,9 +153,10 @@ button:disabled { cursor: wait; opacity: .65; }
 @media (max-width: 480px) {
   .brand img { width: 2.65rem; height: 2.65rem; }
   .brand { font-size: 1.18rem; }
-  .hero { min-height: 35rem; }
-  .hero-content { padding: 4rem 0 2rem; }
+  .hero { min-height: 32rem; }
+  .hero-content { padding: 3.5rem 0 2rem; }
   .hero-footnote { flex-wrap: wrap; gap: .65rem; font-size: .65rem; }
+  #trail-map { height: 25rem; }
   .filter-summary { display: none; }
   .filter-grid { grid-template-columns: 1fr 1fr; }
   .filter-actions { justify-content: space-between; }

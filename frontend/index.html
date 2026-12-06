@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="American trail recommendations, hybrid search, and current trail conditions." />
     <title>RidgeLine | American Trail Atlas</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
@@ -19,7 +20,7 @@
 
       <div class="hero-content">
         <p class="eyebrow">American Trail Atlas</p>
-        <h1>Find your next<br />US hike</h1>
+        <h1>Find your next hike</h1>
         <p class="hero-copy">Chat with our trail guide to search hikes across national parks and mountain ranges, and explore every trailhead on the USA map.</p>
       </div>
 
@@ -34,6 +35,12 @@
 
     <main class="layout">
       <section class="workspace">
+        <section class="map-section panel" aria-labelledby="map-title">
+          <h2 id="map-title" class="sr-only">USA trail map</h2>
+          <span id="map-status" class="sr-only" aria-live="polite">Loading trail locations…</span>
+          <div id="trail-map" aria-label="Map of United States hiking trails"></div>
+        </section>
+
         <details class="filter-drawer">
           <summary>
             <span class="filter-trigger">
@@ -99,6 +106,7 @@
       </section>
     </main>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <script src="/static/app.js" defer></script>
   </body>
 </html>
