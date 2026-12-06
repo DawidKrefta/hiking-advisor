@@ -18,6 +18,7 @@ const elements = {
   surface: document.querySelector("#surface"),
   motorized: document.querySelector("#motorized"),
   topK: document.querySelector("#top-k"),
+  filterCount: document.querySelector("#filter-count"),
 };
 
 function filters() {
@@ -31,6 +32,16 @@ function filters() {
     motorized: elements.motorized.value || null,
     top_k: Number(elements.topK.value),
   };
+}
+
+function updateFilterCount() {
+  const active = filters();
+  const count = Object.entries(active).filter(([key, value]) => {
+    if (value === null || value === "") return false;
+    return key !== "top_k" || value !== 5;
+  }).length;
+  elements.filterCount.textContent = count;
+  elements.filterCount.hidden = count === 0;
 }
 
 async function request(path, options = {}) {
@@ -196,7 +207,18 @@ document.querySelector("#search-button").addEventListener("click", () => {
 document.querySelector("#clear-filters").addEventListener("click", () => {
   [elements.state, elements.minMiles, elements.maxMiles, elements.maxGrade, elements.surface, elements.motorized].forEach((item) => item.value = "");
   elements.topK.value = "5";
+  updateFilterCount();
 });
+
+[
+  elements.state,
+  elements.minMiles,
+  elements.maxMiles,
+  elements.maxGrade,
+  elements.surface,
+  elements.motorized,
+  elements.topK,
+].forEach((element) => element.addEventListener("change", updateFilterCount));
 
 document.querySelector("#reset-button").addEventListener("click", () => {
   state.messages = [];
@@ -209,4 +231,5 @@ document.querySelector("#reset-button").addEventListener("click", () => {
 });
 
 loadFilterOptions();
+updateFilterCount();
 addMessage("assistant", "Welcome to RidgeLine. Tell me what kind of American hike you are looking for, and I’ll search trails, apply your filters, and check current weather.");
