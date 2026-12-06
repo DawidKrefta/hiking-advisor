@@ -181,6 +181,65 @@ async function loadTrailLocations() {
   }
 }
 
+function estimatedHikingTime(miles) {
+  if (miles == null) return "Time unknown";
+  const minutes = Math.round((Number(miles) / 2.2) * 60);
+  if (minutes < 60) return `~${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder ? `~${hours} hr ${remainder} min` : `~${hours} hr`;
+}
+
+function trailBadges(trail) {
+  const name = `${trail.name || ""} ${trail.forest_name || ""}`.toLowerCase();
+  const gradeValues = (trail.grade || "").match(/\d+(?:\.\d+)?/g)?.map(Number) || [];
+  const maxGrade = gradeValues.length ? Math.max(...gradeValues) : Infinity;
+  const badges = [{ label: "Forest", icon: "tree" }];
+
+  if (/(mountain|mount|peak|ridge|alpine|summit)/.test(name)) {
+    badges.push({ label: "Mountain", icon: "mountain" });
+  }
+  if (/(lake|river|creek|stream|water|falls|cove|beach)/.test(name)) {
+    badges.push({ label: "Waterfront", icon: "water" });
+  }
+  if (Number(trail.miles) <= 3 && maxGrade <= 8 && trail.motorized === "N") {
+    badges.push({ label: "Family-friendly", icon: "family" });
+  }
+  return badges;
+}
+
+function trailTheme(trail) {
+  const name = `${trail.name || ""} ${trail.forest_name || ""}`.toLowerCase();
+  if (/(lake|river|creek|stream|water|falls|cove|beach)/.test(name)) return "waterfront";
+  if (/(mountain|mount|peak|ridge|alpine|summit)/.test(name)) return "mountain";
+  return "forest";
+}
+
+function badgeIcon(type) {
+  const paths = {
+    tree: '<path d="m12 2-6 8h4l-5 7h6v5h2v-5h6l-5-7h4l-6-8Z"/>',
+    mountain: '<path d="m3 19 6-10 3 4 3-6 6 12H3Z"/>',
+    water: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>',
+    family: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 21v-3a5.5 5.5 0 0 1 11 0v3M13 21v-3a4 4 0 0 1 8 0v3"/>',
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[type]}</svg>`;
+}
+
+function trailMiniMapUrl(trail) {
+  const latitude = Number(trail.start_lat);
+  const longitude = Number(trail.start_lon);
+  const latitudeSpan = 0.035;
+  const longitudeSpan = 0.045;
+  const bbox = [
+    longitude - longitudeSpan,
+    latitude - latitudeSpan,
+    longitude + longitudeSpan,
+    latitude + latitudeSpan,
+  ].join(",");
+  return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export"
+    + `?bbox=${encodeURIComponent(bbox)}&bboxSR=4326&imageSR=4326&size=640,320&format=jpg&f=image`;
+}
+
 function renderTrails(trails) {
   state.trails = trails;
   updateMap(trails, true);
@@ -196,25 +255,63 @@ function renderTrails(trails) {
 
   trails.forEach((trail) => {
     const card = document.createElement("article");
-    card.className = "trail-card";
+    card.className = `trail-card terrain-${trailTheme(trail)}`;
     card.dataset.trailSlug = trail.slug;
     card.innerHTML = `
-      <span class="score">${trail.similarity_score == null ? "Trail match" : `${Math.round(trail.similarity_score * 100)}% semantic match`}</span>
-      <h3></h3>
-      <p class="forest"></p>
-      <div class="trail-meta">
-        <div><span>Length</span><strong>${trail.miles ?? "Unknown"} mi</strong></div>
-        <div><span>Location</span><strong></strong></div>
-        <div><span>Grade</span><strong></strong></div>
-        <div><span>Surface</span><strong></strong></div>
-        <div><span>Motorized</span><strong>${trail.motorized === "Y" ? "Allowed" : "No"}</strong></div>
+      <div class="trail-map-preview" role="button" tabindex="0" aria-label="Show this trail on the main map">
+        <span class="mini-map-pin" aria-hidden="true"></span>
+        <span class="trail-state"></span>
       </div>
-      <button class="weather-button" type="button">Check current weather</button>
+      <div class="trail-card-body">
+        <div class="trail-kicker">
+          <span class="score">${trail.similarity_score == null ? "Trail match" : `${Math.round(trail.similarity_score * 100)}% match`}</span>
+          <span class="trail-distance">${trail.miles ?? "?"} mi</span>
+        </div>
+        <h3></h3>
+        <p class="forest"></p>
+        <div class="trail-badges"></div>
+        <div class="trail-meta guide-meta">
+          <div><span>Distance</span><strong>${trail.miles ?? "Unknown"} mi</strong></div>
+          <div><span>Estimated time</span><strong>${estimatedHikingTime(trail.miles)}</strong></div>
+          <div><span>Grade</span><strong></strong></div>
+          <div><span>Surface</span><strong></strong></div>
+        </div>
+        <button class="weather-button" type="button">Check current weather</button>
+      </div>
     `;
     card.querySelector("h3").textContent = trail.name;
     card.querySelector(".forest").textContent = trail.forest_name || "Forest not specified";
+    card.querySelector(".trail-state").textContent = trail.states || "USA";
+    const preview = card.querySelector(".trail-map-preview");
+    if (Number.isFinite(Number(trail.start_lat)) && Number.isFinite(Number(trail.start_lon))) {
+      preview.style.backgroundImage = `linear-gradient(180deg, transparent 45%, rgba(9, 28, 20, .55)), url("${trailMiniMapUrl(trail)}")`;
+    } else {
+      preview.classList.add("map-preview-unavailable");
+    }
+    const showOnMap = () => {
+      if (!state.map) return;
+      state.map.setView([trail.start_lat, trail.start_lon], 11, { animate: true });
+      elements.map.scrollIntoView({ behavior: "smooth", block: "center" });
+      const marker = state.markerLayer.getLayers().find(
+        (item) => item.options?.title === trail.name
+      );
+      marker?.openPopup();
+    };
+    preview.addEventListener("click", showOnMap);
+    preview.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") showOnMap();
+    });
+    const badges = card.querySelector(".trail-badges");
+    trailBadges(trail).forEach((badge) => {
+      const item = document.createElement("span");
+      item.innerHTML = `${badgeIcon(badge.icon)}<span></span>`;
+      item.querySelector("span").textContent = badge.label;
+      if (badge.label === "Family-friendly") {
+        item.title = "Estimated from distance, grade, and non-motorized use";
+      }
+      badges.append(item);
+    });
     const values = card.querySelectorAll(".trail-meta strong");
-    values[1].textContent = trail.states;
     values[2].textContent = trail.grade || "Unknown";
     values[3].textContent = trail.surfaces || "Unknown";
     card.querySelector("button").addEventListener("click", () => checkWeather(trail, card));

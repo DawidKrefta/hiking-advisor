@@ -126,16 +126,32 @@ input:focus, select:focus, textarea:focus { border-color: var(--pine); box-shado
 .results-section { margin-top: 2rem; }
 .results-heading { padding: 0 .2rem 1rem; }
 #result-count { color: var(--muted); font-size: .85rem; }
-.results { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
-.trail-card { display: flex; flex-direction: column; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); }
-.trail-card h3 { margin: .2rem 0; font-family: Georgia, serif; font-size: 1.2rem; }
-.forest { margin: 0; color: var(--muted); font-size: .85rem; }
+.results { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.15rem; }
+.trail-card { --terrain: var(--pine); position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-top: 4px solid var(--terrain); border-radius: 1rem; background: var(--paper); box-shadow: 0 12px 30px rgba(34, 48, 36, .07); transition: transform .2s ease, box-shadow .2s ease; }
+.trail-card:hover { transform: translateY(-3px); box-shadow: 0 18px 38px rgba(34, 48, 36, .12); }
+.terrain-forest { --terrain: #286044; }
+.terrain-mountain { --terrain: #b7653f; }
+.terrain-waterfront { --terrain: #347f91; }
+.trail-map-preview { position: relative; height: 9.5rem; background-color: #d8dfd5; background-position: center; background-size: cover; cursor: pointer; }
+.trail-map-preview::after { position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, .18); content: ""; pointer-events: none; }
+.trail-map-preview.map-preview-unavailable { background: radial-gradient(circle at 40% 30%, #b8c9b6, #728c78); }
+.mini-map-pin { position: absolute; top: 50%; left: 50%; width: .85rem; height: .85rem; border: 3px solid white; border-radius: 50% 50% 50% 0; background: var(--terrain); box-shadow: 0 3px 9px rgba(0, 0, 0, .3); transform: translate(-50%, -70%) rotate(-45deg); }
+.trail-state { position: absolute; right: .65rem; bottom: .6rem; padding: .3rem .5rem; border-radius: .4rem; color: white; background: rgba(9, 27, 19, .7); font-size: .66rem; font-weight: 850; letter-spacing: .08em; }
+.trail-card-body { display: flex; flex: 1; flex-direction: column; padding: 1.1rem; }
+.trail-kicker { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.trail-distance { color: var(--terrain); font-family: Georgia, serif; font-size: 1.15rem; font-weight: 700; }
+.trail-card h3 { margin: .55rem 0 .2rem; font-family: Georgia, serif; font-size: clamp(1.55rem, 2.8vw, 2rem); line-height: 1.05; letter-spacing: -.025em; }
+.forest { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.trail-badges { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .85rem; }
+.trail-badges > span { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .48rem; border: 1px solid color-mix(in srgb, var(--terrain) 25%, transparent); border-radius: 2rem; color: var(--terrain); background: color-mix(in srgb, var(--terrain) 8%, white); font-size: .67rem; font-weight: 800; }
+.trail-badges svg { width: .82rem; height: .82rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
 .trail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin: 1rem 0; }
 .trail-meta div { padding: .6rem; border-radius: .55rem; background: #f0f2ec; }
 .trail-meta span { display: block; color: var(--muted); font-size: .69rem; text-transform: uppercase; }
 .trail-meta strong { font-size: .86rem; }
-.weather-button { margin-top: auto; padding: .65rem; color: var(--pine); background: var(--moss); }
-.score { color: var(--pine); font-size: .76rem; font-weight: 750; }
+.guide-meta div { border-left: 3px solid color-mix(in srgb, var(--terrain) 55%, transparent); background: #f2f4ef; }
+.weather-button { margin-top: auto; padding: .72rem; color: var(--terrain); background: color-mix(in srgb, var(--terrain) 12%, white); }
+.score { color: var(--terrain); font-size: .72rem; font-weight: 850; letter-spacing: .04em; text-transform: uppercase; }
 .weather { margin-top: .8rem; padding: .7rem; border-radius: .65rem; background: #e9f2f7; line-height: 1.45; font-size: .86rem; }
 .empty { grid-column: 1 / -1; padding: 2rem; border: 1px dashed var(--line); border-radius: 1rem; color: var(--muted); text-align: center; }
 .error { margin-bottom: 1rem; padding: .8rem; border-radius: .65rem; color: var(--error); background: #faeaea; }
