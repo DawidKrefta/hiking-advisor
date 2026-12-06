@@ -16,7 +16,6 @@ const elements = {
   maxMiles: document.querySelector("#max-miles"),
   maxGrade: document.querySelector("#max-grade"),
   surface: document.querySelector("#surface"),
-  accessibility: document.querySelector("#accessibility"),
   motorized: document.querySelector("#motorized"),
   topK: document.querySelector("#top-k"),
 };
@@ -29,7 +28,6 @@ function filters() {
     max_miles: number(elements.maxMiles),
     max_grade: number(elements.maxGrade),
     surface: elements.surface.value || null,
-    accessible: elements.accessibility.value || null,
     motorized: elements.motorized.value || null,
     top_k: Number(elements.topK.value),
   };
@@ -88,7 +86,6 @@ function renderTrails(trails) {
         <div><span>Location</span><strong></strong></div>
         <div><span>Grade</span><strong></strong></div>
         <div><span>Surface</span><strong></strong></div>
-        <div><span>Accessibility</span><strong></strong></div>
         <div><span>Motorized</span><strong>${trail.motorized === "Y" ? "Allowed" : "No"}</strong></div>
       </div>
       <button class="weather-button" type="button">Check current weather</button>
@@ -99,7 +96,6 @@ function renderTrails(trails) {
     values[1].textContent = trail.states;
     values[2].textContent = trail.grade || "Unknown";
     values[3].textContent = trail.surfaces || "Unknown";
-    values[4].textContent = trail.accessibility || "Unknown";
     card.querySelector("button").addEventListener("click", () => checkWeather(trail, card));
     elements.results.append(card);
   });
@@ -174,7 +170,6 @@ async function loadFilterOptions() {
     for (const [element, values] of [
       [elements.state, options.states],
       [elements.surface, options.surfaces],
-      [elements.accessibility, options.accessibility],
     ]) {
       values.forEach((value) => element.add(new Option(value, value)));
     }
@@ -199,7 +194,7 @@ document.querySelector("#search-button").addEventListener("click", () => {
 });
 
 document.querySelector("#clear-filters").addEventListener("click", () => {
-  [elements.state, elements.minMiles, elements.maxMiles, elements.maxGrade, elements.surface, elements.accessibility, elements.motorized].forEach((item) => item.value = "");
+  [elements.state, elements.minMiles, elements.maxMiles, elements.maxGrade, elements.surface, elements.motorized].forEach((item) => item.value = "");
   elements.topK.value = "5";
 });
 

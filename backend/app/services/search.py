@@ -17,7 +17,6 @@ RESULT_COLUMNS = [
     "miles",
     "grade",
     "surfaces",
-    "accessibility",
     "wilderness",
     "motorized",
     "start_lat",
@@ -54,7 +53,6 @@ class TrailSearch:
         min_miles: float | None = None,
         max_miles: float | None = None,
         max_grade: float | None = None,
-        accessible: str | None = None,
         motorized: str | None = None,
         surface: str | None = None,
         top_k: int = 5,
@@ -79,8 +77,6 @@ class TrailSearch:
             filtered = filtered[filtered["miles"] <= max_miles]
         if max_grade is not None:
             filtered = filtered[filtered["grade_upper"] <= max_grade]
-        if accessible:
-            filtered = filtered[filtered["accessibility"] == accessible]
         if motorized:
             filtered = filtered[filtered["motorized"] == motorized]
         if surface:
@@ -131,9 +127,6 @@ class TrailSearch:
         return {
             "states": sorted(states),
             "surfaces": sorted(surfaces),
-            "accessibility": sorted(
-                self.trails["accessibility"].fillna("Unknown").unique().tolist()
-            ),
             "motorized": ["N", "Y"],
         }
 

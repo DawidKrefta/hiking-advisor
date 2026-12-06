@@ -23,10 +23,6 @@ TOOLS = [
                     "min_miles": {"type": ["number", "null"]},
                     "max_miles": {"type": ["number", "null"]},
                     "max_grade": {"type": ["number", "null"]},
-                    "accessible": {
-                        "type": ["string", "null"],
-                        "enum": ["accessible", "not accessible", "Unknown", None],
-                    },
                     "motorized": {
                         "type": ["string", "null"],
                         "enum": ["Y", "N", None],

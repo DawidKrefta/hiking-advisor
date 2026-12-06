@@ -13,7 +13,6 @@ class TrailFilters(BaseModel):
     min_miles: float | None = Field(default=None, ge=0)
     max_miles: float | None = Field(default=None, ge=0)
     max_grade: float | None = Field(default=None, ge=0)
-    accessible: Literal["accessible", "not accessible", "Unknown"] | None = None
     motorized: Literal["Y", "N"] | None = None
     surface: str | None = Field(default=None, max_length=80)
     top_k: int = Field(default=5, ge=1, le=10)
@@ -36,7 +35,6 @@ class TrailResult(BaseModel):
     miles: float | None
     grade: str
     surfaces: str
-    accessibility: str
     wilderness: str
     motorized: str
     start_lat: float
@@ -67,5 +65,4 @@ class ChatResponse(BaseModel):
 class FilterOptions(BaseModel):
     states: list[str]
     surfaces: list[str]
-    accessibility: list[str]
     motorized: list[str]
