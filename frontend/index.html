@@ -3,18 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Find hiking trails with AI-assisted search and current weather." />
-    <title>Hiking Advisor</title>
+    <meta name="description" content="American trail recommendations, hybrid search, and current trail conditions." />
+    <title>RidgeLine | American Trail Atlas</title>
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
     <header class="hero">
-      <div>
-        <p class="eyebrow">Your trail intelligence</p>
-        <h1>Hiking Advisor</h1>
-        <p>Describe the hike you want, refine it with filters, and ask for live weather.</p>
+      <nav class="brand-bar" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="RidgeLine home">
+          <img src="/static/images/trail-emblem.png" alt="" />
+          <span>RidgeLine</span>
+        </a>
+        <button id="reset-button" class="secondary" type="button">New chat</button>
+      </nav>
+
+      <div class="hero-content">
+        <p class="eyebrow">American Trail Atlas</p>
+        <h1>Find your next<br />US hike</h1>
+        <p class="hero-copy">Chat with our trail guide to search hikes across national parks and mountain ranges, and explore every trailhead on the USA map.</p>
       </div>
-      <button id="reset-button" class="secondary" type="button">New chat</button>
+
+      <div class="hero-footnote">
+        <span>36,090 trails</span>
+        <span class="hero-divider" aria-hidden="true"></span>
+        <span>Live weather</span>
+        <span class="hero-divider" aria-hidden="true"></span>
+        <span>AI trail guide</span>
+      </div>
     </header>
 
     <main class="layout">
@@ -51,8 +66,8 @@
         <div class="panel chat-panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">AI agent</p>
-              <h2>Plan a hike</h2>
+              <p class="eyebrow">RidgeLine guide</p>
+              <h2>Where will you wander?</h2>
             </div>
             <span id="tool-status" class="status" aria-live="polite">Ready</span>
           </div>

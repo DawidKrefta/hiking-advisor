@@ -10,7 +10,8 @@ def test_health_and_frontend_are_available():
     assert client.get("/health").json() == {"status": "ok"}
     response = client.get("/")
     assert response.status_code == 200
-    assert "Hiking Advisor" in response.text
+    assert "RidgeLine" in response.text
+    assert "American Trail Atlas" in response.text
 
 
 def test_search_validates_filter_ranges():

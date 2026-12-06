@@ -214,4 +214,4 @@ document.querySelector("#reset-button").addEventListener("click", () => {
 });
 
 loadFilterOptions();
-addMessage("assistant", "Tell me what kind of hike you are looking for. I can search the trail dataset, respect your filters, and check current weather.");
+addMessage("assistant", "Welcome to RidgeLine. Tell me what kind of American hike you are looking for, and I’ll search trails, apply your filters, and check current weather.");
