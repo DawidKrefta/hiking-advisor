@@ -1,0 +1,93 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from openai import APIError, APITimeoutError
+import requests
+
+from app.config import FRONTEND_PATH
+from app.models import ChatRequest, ChatResponse, FilterOptions, SearchRequest
+from app.services.agent import HikingAgent
+from app.services.search import get_trail_search
+from app.services.weather import get_weather
+
+
+app = FastAPI(title="Hiking Advisor API", version="1.0.0")
+if FRONTEND_PATH.exists():
+    app.mount(
+        "/static",
+        StaticFiles(directory=str(FRONTEND_PATH / "static")),
+        name="static",
+    )
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.get("/api/filters", response_model=FilterOptions)
+def filters() -> dict:
+    return get_trail_search().filter_options()
+
+
+@app.post("/api/search")
+def search(request: SearchRequest) -> dict:
+    try:
+        trails = get_trail_search().search(**request.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"trails": trails}
+
+
+@app.post("/api/weather/{slug}")
+def weather(slug: str) -> dict:
+    trail = get_trail_search().get_by_slug(slug)
+    if not trail:
+        raise HTTPException(status_code=404, detail="Trail not found.")
+    try:
+        return {"weather": get_weather(trail["start_lat"], trail["start_lon"])}
+    except requests.RequestException as exc:
+        raise HTTPException(
+            status_code=502, detail="The weather service is unavailable."
+        ) from exc
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+def chat(request: ChatRequest) -> dict:
+    try:
+        agent = HikingAgent(get_trail_search())
+        return agent.chat(
+            history=[message.model_dump() for message in request.messages],
+            filters=request.filters,
+            trail_context=request.trail_context,
+        )
+    except APITimeoutError as exc:
+        raise HTTPException(
+            status_code=504, detail="The OpenAI request timed out."
+        ) from exc
+    except APIError as exc:
+        raise HTTPException(
+            status_code=502, detail="The OpenAI service is unavailable."
+        ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except requests.RequestException as exc:
+        raise HTTPException(
+            status_code=502, detail="An external service is unavailable."
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/{file_path:path}", include_in_schema=False)
+def frontend(file_path: str) -> FileResponse:
+    requested = (FRONTEND_PATH / file_path).resolve()
+    frontend_root = FRONTEND_PATH.resolve()
+    if requested != frontend_root and frontend_root not in requested.parents:
+        raise HTTPException(status_code=404)
+    if requested.is_file():
+        return FileResponse(requested)
+    index = FRONTEND_PATH / "index.html"
+    if not index.exists():
+        raise HTTPException(status_code=404, detail="Frontend is not available.")
+    return FileResponse(index)

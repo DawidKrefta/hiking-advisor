@@ -1,0 +1,1 @@
+"""Hiking Advisor web application."""

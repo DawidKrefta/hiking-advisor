@@ -1,0 +1,157 @@
+from functools import lru_cache
+import math
+
+import faiss
+import numpy as np
+import pandas as pd
+from sentence_transformers import SentenceTransformer
+
+from app.config import DATA_PATH, INDEX_PATH
+
+
+RESULT_COLUMNS = [
+    "slug",
+    "name",
+    "forest_name",
+    "states",
+    "miles",
+    "grade",
+    "surfaces",
+    "accessibility",
+    "wilderness",
+    "motorized",
+    "start_lat",
+    "start_lon",
+    "similarity_score",
+]
+
+
+class TrailSearch:
+    def __init__(self) -> None:
+        self.trails = pd.read_csv(DATA_PATH)
+        self.index = faiss.read_index(str(INDEX_PATH))
+        if len(self.trails) != self.index.ntotal:
+            raise ValueError(
+                "The trail CSV and FAISS index contain different row counts: "
+                f"{len(self.trails)} != {self.index.ntotal}."
+            )
+
+        self.model = SentenceTransformer("all-MiniLM-L6-v2")
+        if self.model.get_embedding_dimension() != self.index.d:
+            raise ValueError(
+                "The embedding model dimension does not match the FAISS index."
+            )
+        self.embeddings = np.asarray(
+            self.index.reconstruct_n(0, self.index.ntotal), dtype="float32"
+        )
+        self.by_slug = self.trails.set_index("slug", drop=False)
+
+    def search(
+        self,
+        query: str,
+        *,
+        state: str | None = None,
+        min_miles: float | None = None,
+        max_miles: float | None = None,
+        max_grade: float | None = None,
+        accessible: str | None = None,
+        motorized: str | None = None,
+        surface: str | None = None,
+        top_k: int = 5,
+    ) -> list[dict]:
+        filtered = self.trails
+
+        if state:
+            requested_state = state.strip().upper()
+            filtered = filtered[
+                filtered["states"]
+                .fillna("")
+                .astype(str)
+                .str.split(";")
+                .apply(
+                    lambda states: requested_state
+                    in {item.strip().upper() for item in states}
+                )
+            ]
+        if min_miles is not None:
+            filtered = filtered[filtered["miles"] >= min_miles]
+        if max_miles is not None:
+            filtered = filtered[filtered["miles"] <= max_miles]
+        if max_grade is not None:
+            filtered = filtered[filtered["grade_upper"] <= max_grade]
+        if accessible:
+            filtered = filtered[filtered["accessibility"] == accessible]
+        if motorized:
+            filtered = filtered[filtered["motorized"] == motorized]
+        if surface:
+            filtered = filtered[
+                filtered["surfaces"]
+                .fillna("")
+                .astype(str)
+                .str.split(";")
+                .apply(
+                    lambda surfaces: surface
+                    in {item.strip() for item in surfaces}
+                )
+            ]
+
+        if filtered.empty:
+            return []
+
+        query_embedding = self.model.encode(
+            [query], normalize_embeddings=True
+        ).astype("float32")
+        candidate_index = faiss.IndexFlatIP(self.index.d)
+        candidate_index.add(self.embeddings[filtered.index.to_numpy()])
+
+        scores, positions = candidate_index.search(
+            query_embedding, min(top_k, len(filtered))
+        )
+        results = filtered.iloc[positions[0]].copy()
+        results["similarity_score"] = scores[0]
+        return [_clean_record(record) for record in results[RESULT_COLUMNS].to_dict("records")]
+
+    def get_by_slug(self, slug: str) -> dict | None:
+        if slug not in self.by_slug.index:
+            return None
+        row = self.by_slug.loc[slug]
+        if isinstance(row, pd.DataFrame):
+            row = row.iloc[0]
+        return _clean_record(row.to_dict())
+
+    def filter_options(self) -> dict[str, list[str]]:
+        states = set()
+        surfaces = set()
+        for value in self.trails["states"].fillna(""):
+            states.update(item.strip() for item in str(value).split(";") if item.strip())
+        for value in self.trails["surfaces"].fillna("Unknown"):
+            surfaces.update(
+                item.strip() for item in str(value).split(";") if item.strip()
+            )
+        return {
+            "states": sorted(states),
+            "surfaces": sorted(surfaces),
+            "accessibility": sorted(
+                self.trails["accessibility"].fillna("Unknown").unique().tolist()
+            ),
+            "motorized": ["N", "Y"],
+        }
+
+
+def _clean_record(record: dict) -> dict:
+    cleaned = {}
+    for key, value in record.items():
+        if pd.isna(value):
+            cleaned[key] = None
+        elif isinstance(value, np.generic):
+            cleaned[key] = value.item()
+        elif isinstance(value, float) and not math.isfinite(value):
+            cleaned[key] = None
+        else:
+            cleaned[key] = value
+    return cleaned
+
+
+@lru_cache(maxsize=1)
+def get_trail_search() -> TrailSearch:
+    return TrailSearch()

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Find hiking trails with AI-assisted search and current weather." />
+    <title>Hiking Advisor</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Your trail intelligence</p>
+        <h1>Hiking Advisor</h1>
+        <p>Describe the hike you want, refine it with filters, and ask for live weather.</p>
+      </div>
+      <button id="reset-button" class="secondary" type="button">New chat</button>
+    </header>
+
+    <main class="layout">
+      <aside class="panel filters">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Hybrid search</p>
+            <h2>Trail filters</h2>
+          </div>
+          <button id="clear-filters" class="text-button" type="button">Clear</button>
+        </div>
+
+        <label>State<select id="state"><option value="">Any state</option></select></label>
+        <div class="two-column">
+          <label>Min miles<input id="min-miles" type="number" min="0" step="0.1" placeholder="0" /></label>
+          <label>Max miles<input id="max-miles" type="number" min="0" step="0.1" placeholder="Any" /></label>
+        </div>
+        <label>Maximum grade (%)<input id="max-grade" type="number" min="0" step="1" placeholder="Any" /></label>
+        <label>Surface<select id="surface"><option value="">Any surface</option></select></label>
+        <label>Accessibility<select id="accessibility"><option value="">Any</option></select></label>
+        <label>Motorized use
+          <select id="motorized">
+            <option value="">Any</option>
+            <option value="N">No motorized use</option>
+            <option value="Y">Motorized use</option>
+          </select>
+        </label>
+        <label>Results<select id="top-k"><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select></label>
+        <button id="search-button" class="primary" type="button">Search trails</button>
+        <p class="hint">Filters are applied before semantic ranking.</p>
+      </aside>
+
+      <section class="workspace">
+        <div class="panel chat-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">AI agent</p>
+              <h2>Plan a hike</h2>
+            </div>
+            <span id="tool-status" class="status" aria-live="polite">Ready</span>
+          </div>
+          <div id="messages" class="messages" aria-live="polite"></div>
+          <form id="chat-form" class="composer">
+            <label class="sr-only" for="chat-input">Ask the hiking advisor</label>
+            <textarea id="chat-input" rows="2" placeholder="Find a quiet mountain trail under 5 miles..." required></textarea>
+            <button class="primary" type="submit">Send</button>
+          </form>
+        </div>
+
+        <section class="results-section">
+          <div class="results-heading">
+            <div>
+              <p class="eyebrow">Search results</p>
+              <h2>Recommended trails</h2>
+            </div>
+            <span id="result-count"></span>
+          </div>
+          <div id="error" class="error" role="alert" hidden></div>
+          <div id="results" class="results"></div>
+        </section>
+      </section>
+    </main>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
