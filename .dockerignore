@@ -7,3 +7,26 @@ nps_parks.csv
 trails.csv
 hiking_trails_and_nps_parks_map.html
 .DS_Store
+
+# Secrets: must never end up in an image
+.env.*
+*.pem
+*.key
+*-key.json
+credentials.json
+
+# Not needed inside the image
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+README.md
+CLAUDE.md
+course-docs/
+tests/
+.pytest_cache/
+*.egg-info/
+terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
