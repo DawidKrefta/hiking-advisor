@@ -1,3 +1,8 @@
+output "run_url" {
+  description = "Public HTTPS link to the app."
+  value       = google_cloud_run_v2_service.app.uri
+}
+
 output "image" {
   description = "Full image reference to build and push."
   value       = local.image
@@ -12,18 +17,9 @@ output "secret_id" {
   value       = google_secret_manager_secret.openai_api_key.secret_id
 }
 
-output "external_ip" {
-  value = google_compute_address.app.address
-}
-
-output "app_url" {
-  description = "Public link to the app."
-  value       = "http://${google_compute_address.app.address}:${var.api_port}"
-}
-
-output "startup_log_cmd" {
-  description = "See what the VM's startup script did (for debugging)."
-  value       = "gcloud compute ssh ${google_compute_instance.app.name} --zone=${var.zone} --command='sudo tail -50 /var/log/hiking-startup.log; sudo docker ps -a'"
+output "logs_cmd" {
+  description = "Read recent logs from both containers (for debugging)."
+  value       = "gcloud run services logs read ${google_cloud_run_v2_service.app.name} --region=${var.region} --limit=50"
 }
 
 output "destroy_reminder" {
