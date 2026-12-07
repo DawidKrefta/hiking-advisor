@@ -4,7 +4,7 @@ region     = "us-central1"
 zone       = "us-central1-a"
 
 # Version of the image to deploy. Bump for every new image; never reuse a tag.
-image_tag = "v0.1.0"
+image_tag = "v0.2.0"
 
 # Optional overrides:
 # machine_type = "e2-standard-2"
