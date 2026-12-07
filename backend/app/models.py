@@ -65,6 +65,7 @@ class ChatResponse(BaseModel):
     trails: list[TrailResult] = Field(default_factory=list)
     weather: WeatherResult | None = None
     tools_used: list[str] = Field(default_factory=list)
+    guardrail_blocked: bool = False
 
 
 class FilterOptions(BaseModel):

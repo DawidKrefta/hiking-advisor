@@ -7,6 +7,7 @@ import requests
 from app.config import FRONTEND_PATH
 from app.models import ChatRequest, ChatResponse, FilterOptions, SearchRequest
 from app.services.agent import HikingAgent
+from app.services.guardrail import check_prompt
 from app.services.search import get_trail_search
 from app.services.weather import get_weather
 
@@ -59,6 +60,19 @@ def weather(slug: str) -> dict:
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> dict:
+    for message in request.messages:
+        if message.role != "user":
+            continue
+        decision = check_prompt(message.content)
+        if decision:
+            return {
+                "message": decision.message,
+                "trails": [],
+                "weather": None,
+                "tools_used": [],
+                "guardrail_blocked": True,
+            }
+
     try:
         agent = HikingAgent(get_trail_search())
         return agent.chat(

@@ -33,6 +33,9 @@ The agent exposes two server-side tools:
 1. `search_trails` for hybrid trail retrieval
 2. `get_weather` for current Open-Meteo conditions at a selected trail
 
+Investment-advice and bomb-making requests are blocked by a separate
+pre-LLM guardrail.
+
 ## Tests
 
 ```bash

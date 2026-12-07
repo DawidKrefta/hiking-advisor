@@ -70,8 +70,8 @@ function showError(message) {
   elements.error.hidden = !message;
 }
 
-function addMessage(role, content) {
-  state.messages.push({ role, content });
+function addMessage(role, content, save = true) {
+  if (save) state.messages.push({ role, content });
   const bubble = document.createElement("div");
   bubble.className = `message ${role}`;
   bubble.textContent = content;
@@ -384,8 +384,13 @@ async function sendMessage(prompt) {
         trail_context: state.trails.slice(0, 10),
       }),
     });
-    if (payload.trails.length) renderTrails(payload.trails);
-    addMessage("assistant", payload.message);
+    if (payload.guardrail_blocked) {
+      state.messages.pop();
+      addMessage("assistant", payload.message, false);
+    } else {
+      if (payload.trails.length) renderTrails(payload.trails);
+      addMessage("assistant", payload.message);
+    }
     elements.status.textContent = payload.tools_used.length ? `Used: ${payload.tools_used.join(", ")}` : "Answered";
   } catch (error) {
     showError(error.message);
