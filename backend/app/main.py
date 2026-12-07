@@ -14,7 +14,7 @@ from app.models import ChatRequest, ChatResponse, FilterOptions, SearchRequest
 from app.services.agent import HikingAgent
 from app.services.guardrail import check_prompt
 from app.services.search import get_trail_search
-from app.services.weather import get_weather
+from app.services.weather_mcp_client import WeatherMCPError, get_weather_from_mcp
 
 
 app = FastAPI(title="Hiking Advisor API", version="1.0.0")
@@ -56,7 +56,15 @@ def weather(slug: str) -> dict:
     if not trail:
         raise HTTPException(status_code=404, detail="Trail not found.")
     try:
-        return {"weather": get_weather(trail["start_lat"], trail["start_lon"])}
+        return {
+            "weather": get_weather_from_mcp(
+                trail["start_lat"], trail["start_lon"]
+            )
+        }
+    except WeatherMCPError as exc:
+        raise HTTPException(
+            status_code=502, detail="The weather service is unavailable."
+        ) from exc
     except requests.RequestException as exc:
         raise HTTPException(
             status_code=502, detail="The weather service is unavailable."
@@ -105,6 +113,10 @@ def _get_chat_response(
     except APIError as exc:
         raise HTTPException(
             status_code=502, detail="The OpenAI service is unavailable."
+        ) from exc
+    except WeatherMCPError as exc:
+        raise HTTPException(
+            status_code=502, detail="The weather service is unavailable."
         ) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

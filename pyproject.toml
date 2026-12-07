@@ -11,6 +11,8 @@ requires-python = ">=3.12"
 dependencies = [
     "faiss-cpu>=1.8,<2",
     "fastapi>=0.115,<1",
+    "httpx2>=2.10,<3",
+    "mcp>=2.3,<3",
     "numpy>=1.26,<3",
     "openai>=1.60,<3",
     "pandas>=2.2,<3",

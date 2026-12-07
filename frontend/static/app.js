@@ -108,15 +108,21 @@ function handleExecutionEvent(event) {
     elements.status.textContent = "Processing...";
     addExecutionEvent("Assistant is processing the request", "active");
   } else if (event.type === "tool_start") {
-    elements.status.textContent = `Using ${event.tool}...`;
-    state.activeToolEvent = addExecutionEvent(`Started tool: ${event.tool}`, "active");
+    const message = event.via === "MCP"
+      ? `Calling MCP: ${event.tool}`
+      : `Started tool: ${event.tool}`;
+    elements.status.textContent = event.via === "MCP" ? "Calling MCP..." : `Using ${event.tool}...`;
+    state.activeToolEvent = addExecutionEvent(message, "active");
     state.activeToolEvent.dataset.tool = event.tool;
   } else if (event.type === "tool_complete") {
     if (state.activeToolEvent?.dataset.tool === event.tool) {
       state.activeToolEvent.className = "execution-event complete";
       state.activeToolEvent = null;
     }
-    addExecutionEvent(`Completed tool: ${event.tool}`, "complete");
+    const message = event.via === "MCP"
+      ? `MCP call completed: ${event.tool}`
+      : `Completed tool: ${event.tool}`;
+    addExecutionEvent(message, "complete");
   } else if (event.type === "done") {
     addExecutionEvent("Request completed", "complete");
   }
@@ -476,6 +482,10 @@ async function sendMessage(prompt) {
     }
   } catch (error) {
     showError(error.message);
+    if (state.activeToolEvent) {
+      state.activeToolEvent.className = "execution-event error";
+      state.activeToolEvent = null;
+    }
     addExecutionEvent(`Execution stopped: ${error.message}`, "error");
   } finally {
     setBusy(false);

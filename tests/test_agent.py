@@ -122,7 +122,7 @@ def test_agent_calls_weather_for_known_trail(monkeypatch):
     )
     monkeypatch.setattr("app.services.agent.OPENAI_API_KEY", "test-key")
     monkeypatch.setattr(
-        "app.services.agent.get_weather",
+        "app.services.agent.get_weather_from_mcp",
         lambda latitude, longitude: {
             "time": "2026-01-01T12:00",
             "temperature_c": 12.0,
@@ -143,8 +143,8 @@ def test_agent_calls_weather_for_known_trail(monkeypatch):
     assert result["tools_used"] == ["get_weather"]
     assert events == [
         {"type": "thinking"},
-        {"type": "tool_start", "tool": "get_weather"},
-        {"type": "tool_complete", "tool": "get_weather"},
+        {"type": "tool_start", "tool": "get_weather", "via": "MCP"},
+        {"type": "tool_complete", "tool": "get_weather", "via": "MCP"},
         {"type": "thinking"},
     ]
 

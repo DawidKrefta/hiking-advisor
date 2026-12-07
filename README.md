@@ -7,10 +7,28 @@ recommendations, FAISS hybrid search, metadata filters, and current weather.
 
 ```bash
 .venv/bin/pip install -e '.[dev]'
+```
+
+In one terminal, start the weather MCP server:
+
+```bash
+.venv/bin/python -m app.services.weather_mcp_server
+```
+
+In another terminal, start the website:
+
+```bash
 .venv/bin/uvicorn app.main:app --app-dir backend --reload
 ```
 
-Open <http://127.0.0.1:8000>.
+Open <http://127.0.0.1:8000>. Set `WEATHER_MCP_URL` to change the MCP endpoint.
+The MCP service uses Streamable HTTP and defaults to `127.0.0.1:8003/mcp`.
+
+For Cloud Run, deploy the MCP server as a separate private service, bind it to
+`0.0.0.0`, and use Cloud Run's `PORT` environment variable. Configure
+`WEATHER_MCP_URL` in the app to point to that service. This local demo has no
+MCP authentication; add Cloud Run service-to-service authentication before
+exposing the MCP service.
 
 Copy `.env.example` to `.env` and set `OPENAI_API_KEY`. Never commit `.env`.
 

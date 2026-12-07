@@ -7,7 +7,7 @@ from openai import OpenAI
 from app.config import OPENAI_API_KEY, OPENAI_MODEL
 from app.models import TrailFilters, TrailResult
 from app.services.search import TrailSearch
-from app.services.weather import get_weather
+from app.services.weather_mcp_client import get_weather_from_mcp
 
 
 TOOLS = [
@@ -136,20 +136,24 @@ class HikingAgent:
                     if on_event:
                         on_event({"type": "tool_complete", "tool": name})
                 elif name == "get_weather":
-                    if on_event:
-                        on_event({"type": "tool_start", "tool": name})
                     tools_used.append(name)
                     slug = str(arguments["trail_slug"])
                     known = self.search.get_by_slug(slug)
                     if not known:
                         result = {"error": "Trail slug was not found."}
                     else:
-                        result = get_weather(
+                        if on_event:
+                            on_event(
+                                {"type": "tool_start", "tool": name, "via": "MCP"}
+                            )
+                        result = get_weather_from_mcp(
                             known["start_lat"], known["start_lon"]
                         )
                         weather = result
-                    if on_event:
-                        on_event({"type": "tool_complete", "tool": name})
+                        if on_event:
+                            on_event(
+                                {"type": "tool_complete", "tool": name, "via": "MCP"}
+                            )
                 else:
                     result = {"error": f"Unsupported tool: {name}"}
 

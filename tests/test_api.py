@@ -62,6 +62,31 @@ def test_search_endpoint_returns_service_results(monkeypatch):
     assert response.json() == {"trails": expected}
 
 
+def test_weather_endpoint_uses_mcp_for_known_trail(monkeypatch):
+    class FakeSearch:
+        def get_by_slug(self, slug):
+            assert slug == "test-trail"
+            return {"start_lat": 39.0, "start_lon": -106.0}
+
+    expected = {
+        "time": "2026-01-01T12:00",
+        "temperature_c": 8.5,
+        "precipitation_mm": 0.2,
+        "wind_kmh": 13.4,
+    }
+    monkeypatch.setattr(main, "get_trail_search", lambda: FakeSearch())
+    monkeypatch.setattr(
+        main,
+        "get_weather_from_mcp",
+        lambda latitude, longitude: expected,
+    )
+
+    response = client.post("/api/weather/test-trail")
+
+    assert response.status_code == 200
+    assert response.json() == {"weather": expected}
+
+
 def test_chat_stream_emits_tool_activity_and_response(monkeypatch):
     class FakeAgent:
         def __init__(self, search):
