@@ -19,7 +19,10 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "query": {"type": "string"},
-                    "state": {"type": ["string", "null"]},
+                    "state": {
+                        "type": ["string", "null"],
+                        "description": "Full US state name.",
+                    },
                     "min_miles": {"type": ["number", "null"]},
                     "max_miles": {"type": ["number", "null"]},
                     "max_grade": {"type": ["number", "null"]},
@@ -68,7 +71,7 @@ class HikingAgent:
             {
                 "slug": trail.slug,
                 "name": trail.name,
-                "states": trail.states,
+                "state": trail.state_names,
                 "miles": trail.miles,
                 "start_lat": trail.start_lat,
                 "start_lon": trail.start_lon,

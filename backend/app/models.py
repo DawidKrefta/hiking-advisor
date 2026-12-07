@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.state_names import normalize_state
+
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
@@ -9,18 +11,21 @@ class ChatMessage(BaseModel):
 
 
 class TrailFilters(BaseModel):
-    state: str | None = Field(default=None, min_length=2, max_length=2)
+    state: str | None = Field(default=None, min_length=2, max_length=30)
     min_miles: float | None = Field(default=None, ge=0)
     max_miles: float | None = Field(default=None, ge=0)
     max_grade: float | None = Field(default=None, ge=0)
     motorized: Literal["Y", "N"] | None = None
     surface: str | None = Field(default=None, max_length=80)
-    top_k: int = Field(default=5, ge=1, le=10)
+    top_k: int = Field(default=3, ge=1, le=10)
 
     @field_validator("state")
     @classmethod
-    def normalize_state(cls, value: str | None) -> str | None:
-        return value.upper() if value else None
+    def normalize_state_value(cls, value: str | None) -> str | None:
+        normalized = normalize_state(value)
+        if value and normalized is None:
+            raise ValueError("state must be a valid US state name")
+        return normalized
 
 
 class SearchRequest(TrailFilters):
@@ -31,7 +36,7 @@ class TrailResult(BaseModel):
     slug: str
     name: str
     forest_name: str
-    states: str
+    state_names: str
     miles: float | None
     grade: str
     surfaces: str
@@ -63,6 +68,6 @@ class ChatResponse(BaseModel):
 
 
 class FilterOptions(BaseModel):
-    states: list[str]
+    state_names: list[str]
     surfaces: list[str]
     motorized: list[str]

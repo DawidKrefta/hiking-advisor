@@ -44,7 +44,7 @@ function updateFilterCount() {
   const active = filters();
   const count = Object.entries(active).filter(([key, value]) => {
     if (value === null || value === "") return false;
-    return key !== "top_k" || value !== 5;
+    return key !== "top_k" || value !== 3;
   }).length;
   elements.filterCount.textContent = count;
   elements.filterCount.hidden = count === 0;
@@ -77,6 +77,9 @@ function addMessage(role, content) {
   bubble.textContent = content;
   elements.messages.append(bubble);
   elements.messages.scrollTop = elements.messages.scrollHeight;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => state.map?.invalidateSize(false));
+  });
 }
 
 function initializeMap() {
@@ -96,6 +99,15 @@ function initializeMap() {
     },
   ).addTo(state.map);
   state.markerLayer = L.layerGroup().addTo(state.map);
+
+  const guideColumn = document.querySelector(".guide-column");
+  if (guideColumn && window.ResizeObserver) {
+    const observer = new ResizeObserver(() => {
+      requestAnimationFrame(() => state.map.invalidateSize(false));
+    });
+    observer.observe(guideColumn);
+    observer.observe(elements.map);
+  }
 }
 
 function trailPopup(trail, selectable = false) {
@@ -104,7 +116,7 @@ function trailPopup(trail, selectable = false) {
   const title = document.createElement("strong");
   title.textContent = trail.name;
   const location = document.createElement("span");
-  location.textContent = trail.states || "United States";
+  location.textContent = trail.state_names || "United States";
   content.append(title, location);
 
   if (selectable) {
@@ -281,7 +293,7 @@ function renderTrails(trails) {
     `;
     card.querySelector("h3").textContent = trail.name;
     card.querySelector(".forest").textContent = trail.forest_name || "Forest not specified";
-    card.querySelector(".trail-state").textContent = trail.states || "USA";
+    card.querySelector(".trail-state").textContent = trail.state_names || "USA";
     const preview = card.querySelector(".trail-map-preview");
     if (Number.isFinite(Number(trail.start_lat)) && Number.isFinite(Number(trail.start_lon))) {
       preview.style.backgroundImage = `linear-gradient(180deg, transparent 45%, rgba(9, 28, 20, .55)), url("${trailMiniMapUrl(trail)}")`;
@@ -386,7 +398,7 @@ async function loadFilterOptions() {
   try {
     const options = await request("/api/filters");
     for (const [element, values] of [
-      [elements.state, options.states],
+      [elements.state, options.state_names],
       [elements.surface, options.surfaces],
     ]) {
       values.forEach((value) => element.add(new Option(value, value)));
@@ -402,6 +414,22 @@ elements.form.addEventListener("submit", (event) => {
   if (prompt) sendMessage(prompt);
 });
 
+elements.input.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  if (elements.input.disabled || !elements.input.value.trim()) return;
+  elements.form.requestSubmit();
+});
+
+document.querySelectorAll(".prompt-chip").forEach((button) => {
+  button.addEventListener("click", () => {
+    elements.state.value = button.dataset.state || "";
+    elements.maxMiles.value = button.dataset.maxMiles || "";
+    updateFilterCount();
+    sendMessage(button.dataset.prompt);
+  });
+});
+
 document.querySelector("#search-button").addEventListener("click", () => {
   const prompt = elements.input.value.trim() || "Scenic hiking trails that match my selected filters";
   searchFromPrompt(prompt).then((trails) => {
@@ -413,7 +441,7 @@ document.querySelector("#search-button").addEventListener("click", () => {
 
 document.querySelector("#clear-filters").addEventListener("click", () => {
   [elements.state, elements.minMiles, elements.maxMiles, elements.maxGrade, elements.surface, elements.motorized].forEach((item) => item.value = "");
-  elements.topK.value = "5";
+  elements.topK.value = "3";
   updateFilterCount();
 });
 

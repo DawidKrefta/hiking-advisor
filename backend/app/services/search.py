@@ -7,13 +7,14 @@ import pandas as pd
 from sentence_transformers import SentenceTransformer
 
 from app.config import DATA_PATH, INDEX_PATH
+from app.state_names import normalize_state
 
 
 RESULT_COLUMNS = [
     "slug",
     "name",
     "forest_name",
-    "states",
+    "state_names",
     "miles",
     "grade",
     "surfaces",
@@ -55,20 +56,22 @@ class TrailSearch:
         max_grade: float | None = None,
         motorized: str | None = None,
         surface: str | None = None,
-        top_k: int = 5,
+        top_k: int = 3,
     ) -> list[dict]:
         filtered = self.trails
 
         if state:
-            requested_state = state.strip().upper()
+            requested_state = normalize_state(state)
+            if requested_state is None:
+                raise ValueError("state must be a valid US state name")
             filtered = filtered[
-                filtered["states"]
+                filtered["state_names"]
                 .fillna("")
                 .astype(str)
                 .str.split(";")
                 .apply(
                     lambda states: requested_state
-                    in {item.strip().upper() for item in states}
+                    in {item.strip() for item in states}
                 )
             ]
         if min_miles is not None:
@@ -118,20 +121,20 @@ class TrailSearch:
     def filter_options(self) -> dict[str, list[str]]:
         states = set()
         surfaces = set()
-        for value in self.trails["states"].fillna(""):
+        for value in self.trails["state_names"].fillna(""):
             states.update(item.strip() for item in str(value).split(";") if item.strip())
         for value in self.trails["surfaces"].fillna("Unknown"):
             surfaces.update(
                 item.strip() for item in str(value).split(";") if item.strip()
             )
         return {
-            "states": sorted(states),
+            "state_names": sorted(states),
             "surfaces": sorted(surfaces),
             "motorized": ["N", "Y"],
         }
 
     def locations(self) -> list[dict]:
-        columns = ["slug", "name", "states", "start_lat", "start_lon"]
+        columns = ["slug", "name", "state_names", "start_lat", "start_lon"]
         return [
             _clean_record(record)
             for record in self.trails[columns].to_dict("records")

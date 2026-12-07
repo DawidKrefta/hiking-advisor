@@ -27,7 +27,7 @@ def test_trail_locations_returns_lightweight_records(monkeypatch):
         {
             "slug": "test-trail",
             "name": "Test Trail",
-            "states": "OR",
+            "state_names": "Oregon",
             "start_lat": 44.0,
             "start_lon": -121.0,
         }
@@ -49,13 +49,13 @@ def test_search_endpoint_returns_service_results(monkeypatch):
     class FakeSearch:
         def search(self, **kwargs):
             assert kwargs["query"] == "quiet hike"
-            assert kwargs["state"] == "WA"
+            assert kwargs["state"] == "Washington"
             return expected
 
     monkeypatch.setattr(main, "get_trail_search", lambda: FakeSearch())
     response = client.post(
         "/api/search",
-        json={"query": "quiet hike", "state": "wa", "top_k": 2},
+        json={"query": "quiet hike", "state": "Washington", "top_k": 2},
     )
     assert response.status_code == 200
     assert response.json() == {"trails": expected}

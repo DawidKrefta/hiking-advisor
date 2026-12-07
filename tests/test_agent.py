@@ -45,7 +45,7 @@ class FakeSearch:
                 "slug": "test-trail",
                 "name": "Test Trail",
                 "forest_name": "Test Forest",
-                "states": "CO",
+                "state_names": "Colorado",
                 "miles": 2.5,
                 "grade": "0-5 percent",
                 "surfaces": "native material",
@@ -87,11 +87,11 @@ def test_agent_search_enforces_ui_filters(monkeypatch):
 
     result = HikingAgent(search).chat(
         history=[{"role": "user", "content": "Find an easy trail."}],
-        filters=TrailFilters(state="CO", max_miles=4),
+        filters=TrailFilters(state="Colorado", max_miles=4),
         trail_context=[],
     )
 
-    assert search.calls[0]["state"] == "CO"
+    assert search.calls[0]["state"] == "Colorado"
     assert search.calls[0]["max_miles"] == 4
     assert "accessible" not in search.calls[0]
     assert result["message"] == "I found a matching trail."
