@@ -131,11 +131,54 @@ def test_agent_calls_weather_for_known_trail(monkeypatch):
         },
     )
 
+    events = []
     result = HikingAgent(FakeSearch()).chat(
         history=[{"role": "user", "content": "What is the weather?"}],
         filters=TrailFilters(),
         trail_context=[],
+        on_event=events.append,
     )
 
     assert result["weather"]["temperature_c"] == 12.0
     assert result["tools_used"] == ["get_weather"]
+    assert events == [
+        {"type": "thinking"},
+        {"type": "tool_start", "tool": "get_weather"},
+        {"type": "tool_complete", "tool": "get_weather"},
+        {"type": "thinking"},
+    ]
+
+
+def test_agent_emits_tool_execution_events(monkeypatch):
+    fake_completions = FakeCompletions(
+        [
+            _response(
+                tool_calls=[
+                    _tool_call("call-1", "search_trails", '{"query":"easy trail"}')
+                ]
+            ),
+            _response(content="I found a matching trail."),
+        ]
+    )
+    monkeypatch.setattr(
+        "app.services.agent.OpenAI",
+        lambda api_key: SimpleNamespace(
+            chat=SimpleNamespace(completions=fake_completions)
+        ),
+    )
+    monkeypatch.setattr("app.services.agent.OPENAI_API_KEY", "test-key")
+    events = []
+
+    HikingAgent(FakeSearch()).chat(
+        history=[{"role": "user", "content": "Find an easy trail."}],
+        filters=TrailFilters(),
+        trail_context=[],
+        on_event=events.append,
+    )
+
+    assert events == [
+        {"type": "thinking"},
+        {"type": "tool_start", "tool": "search_trails"},
+        {"type": "tool_complete", "tool": "search_trails"},
+        {"type": "thinking"},
+    ]

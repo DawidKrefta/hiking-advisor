@@ -1,5 +1,6 @@
-from fastapi.testclient import TestClient
+import json
 
+from fastapi.testclient import TestClient
 import app.main as main
 
 
@@ -59,3 +60,45 @@ def test_search_endpoint_returns_service_results(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json() == {"trails": expected}
+
+
+def test_chat_stream_emits_tool_activity_and_response(monkeypatch):
+    class FakeAgent:
+        def __init__(self, search):
+            pass
+
+        def chat(self, history, filters, trail_context, on_event=None):
+            on_event({"type": "thinking"})
+            on_event({"type": "tool_start", "tool": "search_trails"})
+            on_event({"type": "tool_complete", "tool": "search_trails"})
+            return {
+                "message": "I found a matching trail.",
+                "trails": [],
+                "weather": None,
+                "tools_used": ["search_trails"],
+            }
+
+    monkeypatch.setattr(main, "get_trail_search", lambda: object())
+    monkeypatch.setattr(main, "HikingAgent", FakeAgent)
+
+    response = client.post(
+        "/api/chat/stream",
+        json={"messages": [{"role": "user", "content": "Find an easy trail."}]},
+    )
+
+    assert response.status_code == 200
+    events = [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert [event["type"] for event in events] == [
+        "thinking",
+        "tool_start",
+        "tool_complete",
+        "done",
+    ]
+    assert events[1]["tool"] == "search_trails"
+    assert events[3]["response"]["message"] == "I found a matching trail."
+
+

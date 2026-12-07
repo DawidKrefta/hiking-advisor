@@ -1,5 +1,10 @@
+import json
+from queue import Queue
+from threading import Thread
+from typing import Any, Callable
+
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openai import APIError, APITimeoutError
 import requests
@@ -60,11 +65,22 @@ def weather(slug: str) -> dict:
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> dict:
+    return _get_chat_response(request)
+
+
+def _get_chat_response(
+    request: ChatRequest,
+    on_event: Callable[[dict[str, str]], None] | None = None,
+) -> dict[str, Any]:
     for message in request.messages:
         if message.role != "user":
             continue
         decision = check_prompt(message.content)
         if decision:
+            if on_event:
+                on_event(
+                    {"type": "guardrail_block", "category": decision.category}
+                )
             return {
                 "message": decision.message,
                 "trails": [],
@@ -75,11 +91,13 @@ def chat(request: ChatRequest) -> dict:
 
     try:
         agent = HikingAgent(get_trail_search())
-        return agent.chat(
+        response = agent.chat(
             history=[message.model_dump() for message in request.messages],
             filters=request.filters,
             trail_context=request.trail_context,
+            on_event=on_event,
         )
+        return {**response, "guardrail_blocked": False}
     except APITimeoutError as exc:
         raise HTTPException(
             status_code=504, detail="The OpenAI request timed out."
@@ -96,6 +114,35 @@ def chat(request: ChatRequest) -> dict:
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/chat/stream")
+def stream_chat(request: ChatRequest) -> StreamingResponse:
+    def event_stream():
+        events: Queue[object] = Queue()
+        finished = object()
+
+        def run_chat() -> None:
+            try:
+                result = _get_chat_response(request, on_event=events.put)
+                events.put({"type": "done", "response": result})
+            except HTTPException as exc:
+                events.put({"type": "error", "message": str(exc.detail)})
+            finally:
+                events.put(finished)
+
+        Thread(target=run_chat, daemon=True).start()
+        while True:
+            event = events.get()
+            if event is finished:
+                break
+            yield f"data: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/{file_path:path}", include_in_schema=False)

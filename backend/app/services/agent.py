@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from typing import Any
 
 from openai import OpenAI
@@ -66,6 +67,7 @@ class HikingAgent:
         history: list[dict[str, str]],
         filters: TrailFilters,
         trail_context: list[TrailResult],
+        on_event: Callable[[dict[str, str]], None] | None = None,
     ) -> dict[str, Any]:
         context = [
             {
@@ -99,6 +101,8 @@ class HikingAgent:
         tools_used: list[str] = []
 
         for _ in range(5):
+            if on_event:
+                on_event({"type": "thinking"})
             response = self.client.chat.completions.create(
                 model=OPENAI_MODEL,
                 messages=messages,
@@ -122,12 +126,18 @@ class HikingAgent:
                 result: Any
 
                 if name == "search_trails":
+                    if on_event:
+                        on_event({"type": "tool_start", "tool": name})
                     tools_used.append(name)
                     arguments.update(active_filters)
                     arguments["query"] = str(arguments.get("query") or history[-1]["content"])
                     result = self.search.search(**arguments)
                     trails = result
+                    if on_event:
+                        on_event({"type": "tool_complete", "tool": name})
                 elif name == "get_weather":
+                    if on_event:
+                        on_event({"type": "tool_start", "tool": name})
                     tools_used.append(name)
                     slug = str(arguments["trail_slug"])
                     known = self.search.get_by_slug(slug)
@@ -138,6 +148,8 @@ class HikingAgent:
                             known["start_lat"], known["start_lon"]
                         )
                         weather = result
+                    if on_event:
+                        on_event({"type": "tool_complete", "tool": name})
                 else:
                     result = {"error": f"Unsupported tool: {name}"}
 

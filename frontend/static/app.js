@@ -5,10 +5,12 @@ const state = {
   map: null,
   markerLayer: null,
   mapSelectionActive: false,
+  activeToolEvent: null,
 };
 
 const elements = {
   messages: document.querySelector("#messages"),
+  executionLog: document.querySelector("#execution-log"),
   results: document.querySelector("#results"),
   resultCount: document.querySelector("#result-count"),
   error: document.querySelector("#error"),
@@ -80,6 +82,86 @@ function addMessage(role, content, save = true) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => state.map?.invalidateSize(false));
   });
+}
+
+function addExecutionEvent(message, kind = "") {
+  const item = document.createElement("div");
+  item.className = `execution-event ${kind}`.trim();
+  item.textContent = message;
+  elements.executionLog.append(item);
+  elements.executionLog.scrollTop = elements.executionLog.scrollHeight;
+  return item;
+}
+
+function handleExecutionEvent(event) {
+  if (event.type === "guardrail_block") {
+    const categories = {
+      investment_advice: "investment advice",
+      bomb_instructions: "bomb-making instructions",
+    };
+    elements.status.textContent = "Guardrail blocked";
+    addExecutionEvent(
+      `Blocked before LLM: ${categories[event.category] || "restricted request"}`,
+      "error",
+    );
+  } else if (event.type === "thinking") {
+    elements.status.textContent = "Processing...";
+    addExecutionEvent("Assistant is processing the request", "active");
+  } else if (event.type === "tool_start") {
+    elements.status.textContent = `Using ${event.tool}...`;
+    state.activeToolEvent = addExecutionEvent(`Started tool: ${event.tool}`, "active");
+    state.activeToolEvent.dataset.tool = event.tool;
+  } else if (event.type === "tool_complete") {
+    if (state.activeToolEvent?.dataset.tool === event.tool) {
+      state.activeToolEvent.className = "execution-event complete";
+      state.activeToolEvent = null;
+    }
+    addExecutionEvent(`Completed tool: ${event.tool}`, "complete");
+  } else if (event.type === "done") {
+    addExecutionEvent("Request completed", "complete");
+  }
+}
+
+async function readChatStream(body, onEvent) {
+  const response = await fetch("/api/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.detail || "The request failed.");
+  }
+  if (!response.body) throw new Error("The chat stream is unavailable.");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result = null;
+  const processLine = (line) => {
+    if (!line.startsWith("data:")) return;
+    const event = JSON.parse(line.slice(5).trim());
+    if (event.type === "error") throw new Error(event.message || "The chat request failed.");
+    if (event.type === "done") result = event.response;
+    else onEvent(event);
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    let newline = buffer.indexOf("\n");
+    while (newline !== -1) {
+      processLine(buffer.slice(0, newline).replace(/\r$/, ""));
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf("\n");
+    }
+    if (done) {
+      if (buffer) processLine(buffer.replace(/\r$/, ""));
+      break;
+    }
+  }
+  if (!result) throw new Error("The chat stream ended before a response arrived.");
+  return result;
 }
 
 function initializeMap() {
@@ -374,16 +456,17 @@ async function sendMessage(prompt) {
   showError("");
   addMessage("user", prompt);
   elements.input.value = "";
+  elements.executionLog.replaceChildren();
+  elements.executionLog.hidden = false;
+  state.activeToolEvent = null;
+  addExecutionEvent("Request sent", "active");
   setBusy(true);
   try {
-    const payload = await request("/api/chat", {
-      method: "POST",
-      body: JSON.stringify({
-        messages: state.messages.slice(-20),
-        filters: filters(),
-        trail_context: state.trails.slice(0, 10),
-      }),
-    });
+    const payload = await readChatStream({
+      messages: state.messages.slice(-20),
+      filters: filters(),
+      trail_context: state.trails.slice(0, 10),
+    }, handleExecutionEvent);
     if (payload.guardrail_blocked) {
       state.messages.pop();
       addMessage("assistant", payload.message, false);
@@ -391,9 +474,9 @@ async function sendMessage(prompt) {
       if (payload.trails.length) renderTrails(payload.trails);
       addMessage("assistant", payload.message);
     }
-    elements.status.textContent = payload.tools_used.length ? `Used: ${payload.tools_used.join(", ")}` : "Answered";
   } catch (error) {
     showError(error.message);
+    addExecutionEvent(`Execution stopped: ${error.message}`, "error");
   } finally {
     setBusy(false);
   }
@@ -464,6 +547,9 @@ document.querySelector("#reset-button").addEventListener("click", () => {
   state.messages = [];
   state.trails = [];
   elements.messages.replaceChildren();
+  elements.executionLog.replaceChildren();
+  elements.executionLog.hidden = true;
+  state.activeToolEvent = null;
   elements.results.replaceChildren();
   elements.resultCount.textContent = "";
   updateMap(state.allLocations, false);
