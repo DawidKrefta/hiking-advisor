@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Runs as root on every boot of the VM. Values in $${...} are filled in by
+# Terraform (templatefile); plain $VARS are ordinary bash variables.
+#
+# No "set -x" on purpose: it would print the OpenAI key into the logs.
+set -euo pipefail
+exec > >(tee -a /var/log/hiking-startup.log) 2>&1
+
+IMAGE="${image}"
+ENV_FILE=/etc/hiking-advisor.env
+
+# 1) Docker
+if ! command -v docker >/dev/null 2>&1; then
+  curl -fsSL https://get.docker.com | sh
+  systemctl enable --now docker
+fi
+
+# 2) Let Docker pull from the private registry using the VM's service account
+gcloud auth configure-docker "${registry_host}" --quiet
+
+# 3) OpenAI key from Secret Manager -> root-only env file
+umask 077
+if KEY="$(gcloud secrets versions access latest --secret="${secret_id}" --project="${project_id}" 2>/dev/null)"; then
+  printf 'OPENAI_API_KEY=%s\n' "$KEY" > "$ENV_FILE"
+else
+  echo "WARNING: no OpenAI key in Secret Manager yet; chat will return 503."
+  : > "$ENV_FILE"
+fi
+printf 'OPENAI_MODEL=%s\n' "${openai_model}" >> "$ENV_FILE"
+unset KEY
+
+# 4) Pull and (re)start the app
+docker pull "$IMAGE"
+docker rm -f hiking-advisor >/dev/null 2>&1 || true
+docker run -d --name hiking-advisor --restart unless-stopped \
+  -p ${port}:8000 \
+  --env-file "$ENV_FILE" \
+  "$IMAGE"
+
+echo "Started $IMAGE"

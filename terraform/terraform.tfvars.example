@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and edit.
+project_id = "ieor4577-fp"
+region     = "us-central1"
+zone       = "us-central1-a"
+
+# Version of the image to deploy. Bump for every new image; never reuse a tag.
+image_tag = "v0.1.0"
+
+# Optional overrides:
+# machine_type = "e2-standard-2"
+# allow_cidr   = "0.0.0.0/0"
+# openai_model = "gpt-4.1-mini"
