@@ -1,6 +1,7 @@
 const state = {
   messages: [],
   trails: [],
+  trailContext: [],
   allLocations: [],
   map: null,
   markerLayer: null,
@@ -203,22 +204,42 @@ function trailPopup(trail, selectable = false) {
   content.className = "map-popup";
   const title = document.createElement("strong");
   title.textContent = trail.name;
-  const location = document.createElement("span");
-  location.textContent = trail.state_names || "United States";
-  content.append(title, location);
+  content.append(title);
 
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = selectable ? "View trail result" : "Ask assistant for details";
   if (selectable) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "View trail result";
     button.addEventListener("click", () => {
       document.querySelector(`[data-trail-slug="${CSS.escape(trail.slug)}"]`)?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
     });
-    content.append(button);
+  } else {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Loading...";
+      showError("");
+      try {
+        const details = await request(`/api/trails/${encodeURIComponent(trail.slug)}`);
+        const stateName = details.state_names ? ` in ${details.state_names}` : "";
+        const prompt = `Tell me about the hiking trail "${details.name}"${stateName}.`;
+        state.trailContext = [details];
+        document.querySelector(".chat-panel")?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        await sendMessage(prompt);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Ask assistant for details";
+      }
+    });
   }
+  content.append(button);
   return content;
 }
 
@@ -342,6 +363,7 @@ function trailMiniMapUrl(trail) {
 
 function renderTrails(trails) {
   state.trails = trails;
+  state.trailContext = trails.slice(0, 10);
   updateMap(trails, true);
   elements.results.replaceChildren();
   elements.resultCount.textContent = trails.length ? `${trails.length} trails` : "";
@@ -471,7 +493,9 @@ async function sendMessage(prompt) {
     const payload = await readChatStream({
       messages: state.messages.slice(-20),
       filters: filters(),
-      trail_context: state.trails.slice(0, 10),
+      trail_context: state.trailContext.length
+        ? state.trailContext
+        : state.trails.slice(0, 10),
     }, handleExecutionEvent);
     if (payload.guardrail_blocked) {
       state.messages.pop();
@@ -556,6 +580,7 @@ document.querySelector("#clear-filters").addEventListener("click", () => {
 document.querySelector("#reset-button").addEventListener("click", () => {
   state.messages = [];
   state.trails = [];
+  state.trailContext = [];
   elements.messages.replaceChildren();
   elements.executionLog.replaceChildren();
   elements.executionLog.hidden = true;

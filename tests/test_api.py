@@ -44,6 +44,47 @@ def test_trail_locations_returns_lightweight_records(monkeypatch):
     assert response.json() == {"trails": expected}
 
 
+def test_trail_details_returns_full_record(monkeypatch):
+    expected = {
+        "slug": "test-trail",
+        "name": "Test Trail",
+        "forest_name": "Test Forest",
+        "state_names": "Oregon",
+        "miles": 2.5,
+        "grade": "0-5 percent",
+        "surfaces": "native material",
+        "wilderness": "Unknown",
+        "motorized": "N",
+        "start_lat": 44.0,
+        "start_lon": -121.0,
+        "similarity_score": None,
+    }
+
+    class FakeSearch:
+        def get_by_slug(self, slug):
+            assert slug == "test-trail"
+            return expected
+
+    monkeypatch.setattr(main, "get_trail_search", lambda: FakeSearch())
+
+    response = client.get("/api/trails/test-trail")
+
+    assert response.status_code == 200
+    assert response.json() == expected
+
+
+def test_trail_details_returns_404_for_unknown_slug(monkeypatch):
+    class FakeSearch:
+        def get_by_slug(self, slug):
+            return None
+
+    monkeypatch.setattr(main, "get_trail_search", lambda: FakeSearch())
+
+    response = client.get("/api/trails/missing-trail")
+
+    assert response.status_code == 404
+
+
 def test_search_endpoint_returns_service_results(monkeypatch):
     expected = [{"slug": "one", "name": "One"}]
 

@@ -10,7 +10,7 @@ from openai import APIError, APITimeoutError
 import requests
 
 from app.config import FRONTEND_PATH
-from app.models import ChatRequest, ChatResponse, FilterOptions, SearchRequest
+from app.models import ChatRequest, ChatResponse, FilterOptions, SearchRequest, TrailResult
 from app.services.agent import HikingAgent
 from app.services.guardrail import check_prompt
 from app.services.search import get_trail_search
@@ -39,6 +39,14 @@ def filters() -> dict:
 @app.get("/api/trails/locations")
 def trail_locations() -> dict:
     return {"trails": get_trail_search().locations()}
+
+
+@app.get("/api/trails/{slug}", response_model=TrailResult)
+def trail_details(slug: str) -> dict:
+    trail = get_trail_search().get_by_slug(slug)
+    if not trail:
+        raise HTTPException(status_code=404, detail="Trail not found.")
+    return trail
 
 
 @app.post("/api/search")
