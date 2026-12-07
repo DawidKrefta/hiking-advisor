@@ -1,64 +1,73 @@
-# Hiking Advisor
+# RidgeLine – Hiking Advisor
 
-A local FastAPI website with an OpenAI tool-calling agent for hiking-trail
-recommendations, FAISS hybrid search, metadata filters, and current weather.
+AI trail guide for ~36k US hiking trails: a chat agent that retrieves trails
+with hybrid RAG (metadata filters + FAISS semantic search), shows them on a
+map, and fetches live weather through an MCP server.
 
-## Local setup
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Browser UI<br/>chat · filters · map"] -- "HTTP / SSE" --> API["FastAPI"]
+    API --> G{"Guardrail<br/>(pre-LLM)"}
+    G -- blocked --> UI
+    G -- allowed --> A["HikingAgent<br/>tool-calling loop"]
+    A <--> LLM["OpenAI<br/>gpt-4.1-mini"]
+    A -- search_trails --> R["TrailSearch (RAG)<br/>filters → MiniLM → FAISS"]
+    R --- D[("CSV + FAISS index")]
+    A -- get_weather --> C["MCP client"]
+    C -- "Streamable HTTP" --> S["Weather MCP server"]
+    S --> W["Open-Meteo"]
+```
+
+## How it works
+
+- **RAG (`search_trails`)**: metadata filters (state, miles, grade, surface,
+  motorized) narrow `hiking_trails_cleaned.csv`; the query is embedded with
+  `all-MiniLM-L6-v2` and ranked by FAISS inner product over the remaining
+  trails. UI filters are enforced server-side, so the model cannot loosen them.
+- **Agent**: OpenAI tool calling (max 5 rounds). It may recommend only trails
+  returned by `search_trails`.
+- **Weather (`get_weather`)**: the app calls a separate MCP server
+  (`backend/app/services/weather_mcp_server.py`), which queries Open-Meteo.
+- **Guardrail**: regex check before the LLM blocks investment-advice and
+  bomb-making requests.
+- **Streaming**: `/api/chat/stream` sends tool start/complete events over SSE
+  to the chat activity feed (no model reasoning is exposed).
+
+## Run locally
 
 ```bash
 .venv/bin/pip install -e '.[dev]'
-```
+cp .env.example .env   # set OPENAI_API_KEY
 
-In one terminal, start the weather MCP server:
-
-```bash
+# terminal 1 – weather MCP server (127.0.0.1:8003/mcp)
 .venv/bin/python -m app.services.weather_mcp_server
-```
 
-In another terminal, start the website:
-
-```bash
+# terminal 2 – website at http://127.0.0.1:8000
 .venv/bin/uvicorn app.main:app --app-dir backend --reload
 ```
 
-Open <http://127.0.0.1:8000>. Set `WEATHER_MCP_URL` to change the MCP endpoint.
-The MCP service uses Streamable HTTP and defaults to `127.0.0.1:8003/mcp`.
+Config (`.env`): `OPENAI_API_KEY`, `OPENAI_MODEL`, `WEATHER_MCP_URL`,
+`MCP_HOST`, `MCP_PORT`. Never commit `.env`.
 
-For Cloud Run, deploy the MCP server as a separate private service, bind it to
-`0.0.0.0`, and use Cloud Run's `PORT` environment variable. Configure
-`WEATHER_MCP_URL` in the app to point to that service. This local demo has no
-MCP authentication; add Cloud Run service-to-service authentication before
-exposing the MCP service.
-
-Copy `.env.example` to `.env` and set `OPENAI_API_KEY`. Never commit `.env`.
+Tests: `.venv/bin/pytest`
 
 ## API
 
-- `GET /health`
-- `GET /api/filters`
-- `POST /api/search`
-- `POST /api/chat`
-- `POST /api/weather/{slug}`
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | Health check |
+| `GET /api/filters` | Available filter values |
+| `GET /api/trails/locations` | All trailheads for the map |
+| `GET /api/trails/{slug}` | Trail details |
+| `POST /api/search` | Filtered semantic search |
+| `POST /api/chat` | Agent chat |
+| `POST /api/chat/stream` | Agent chat with SSE tool events |
+| `POST /api/weather/{slug}` | Current weather for a trail |
 
-## How search works
+## Deployment note
 
-Trail metadata filters are applied to `hiking_trails_cleaned.csv` first. The
-remaining rows are ranked semantically against the saved
-`hiking_trails.index` vectors using `all-MiniLM-L6-v2`.
-
-The agent exposes two server-side tools:
-
-1. `search_trails` for hybrid trail retrieval
-2. `get_weather` for current Open-Meteo conditions at a selected trail
-
-During chat, the activity feed shows request progress and when each tool starts
-and completes. It does not display internal model reasoning.
-
-Investment-advice and bomb-making requests are blocked by a separate
-pre-LLM guardrail.
-
-## Tests
-
-```bash
-.venv/bin/pytest
-```
+For Cloud Run, deploy the MCP server as a separate private service bound to
+`0.0.0.0` (it reads `PORT`) and point `WEATHER_MCP_URL` at it. The local MCP
+server has no authentication; add service-to-service auth before exposing it.
