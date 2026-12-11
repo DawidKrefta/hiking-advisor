@@ -67,17 +67,6 @@ Tests: `.venv/bin/pytest`
 | `POST /api/chat/stream` | Agent chat with SSE tool events |
 | `POST /api/weather/{slug}` | Current weather for a trail |
 
-## Repository layout
-
-```text
-backend/app/          FastAPI app, agent, RAG search, guardrail, MCP client/server
-frontend/             Static UI (HTML/CSS/JS, Leaflet map)
-tests/                pytest suite
-Dockerfile            Container image (app + MCP server, CPU-only)
-terraform/            GCP infrastructure: Artifact Registry, Secret Manager, Cloud Run
-hiking_trails_*.csv / hiking_trails.index   Trail data + FAISS vectors
-```
-
 ## Deploy to GCP (Cloud Run)
 
 Docker image → private **Artifact Registry** → **Cloud Run** service created by
@@ -123,7 +112,7 @@ flowchart LR
   branch. Cloud Run replaced it for HTTPS, scale-to-zero cost, and zero-downtime
   releases.
 
-### One-time setup (each teammate)
+### One-time setup
 
 1. Install `gcloud`, Docker, and Terraform ≥ 1.5.
 2. Get access to GCP project `ieor4577-fp`. The project owner adds you in
@@ -148,7 +137,7 @@ flowchart LR
    terraform init
    ```
 
-### First deploy (from nothing)
+### First deploy
 
 Run all commands from `terraform/` unless noted. Read every `plan` before you
 `apply` it. Cloud Run can only create the service once the image and a secret
@@ -177,25 +166,3 @@ terraform plan -out=b.tfplan
 terraform apply b.tfplan          # waits until the first instance passes its health checks
 terraform output run_url
 ```
-
-### Release a new version
-
-1. Bump `version` in `pyproject.toml` and test (`.venv/bin/pytest`).
-2. Build and push the image with the **new** tag (step 2 above).
-3. Set `image_tag` in `terraform.tfvars` and in `terraform.tfvars.example`.
-4. Run `terraform plan -out=b.tfplan`, then `terraform apply b.tfplan`. Cloud
-   Run starts a new revision, moves traffic to it once it is healthy, and keeps
-   the same URL. There is no downtime.
-
-To roll back, set `image_tag` to an earlier version and apply.
-
-### Debug and tear down
-
-```bash
-$(terraform output -raw logs_cmd)   # recent logs from both containers
-terraform destroy                   # deletes everything, including the pushed images and the stored key
-```
-
-If a deploy fails with *"failed the configured startup probe checks"*, the logs
-show which container did not become ready. After `terraform destroy`, the next
-deploy starts again at "First deploy".

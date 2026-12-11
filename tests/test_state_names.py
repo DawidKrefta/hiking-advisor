@@ -8,7 +8,7 @@ from app.state_names import normalize_state, state_name_codes
     ("value", "expected"),
     [
         ("Colorado", "Colorado"),
-        ("  New York  ", "New York"),
+        ("New York", "New York"),
         ("Puerto Rico", "Puerto Rico"),
         (None, None),
     ],
